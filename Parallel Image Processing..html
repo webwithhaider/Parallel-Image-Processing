@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Parallel Image Processing | Web Workers + Canvas</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(145deg, #f5f7fc 0%, #e9eef4 100%);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .dashboard {
+      max-width: 1400px;
+      width: 100%;
+      background: rgba(255,255,255,0.75);
+      backdrop-filter: blur(2px);
+      border-radius: 2rem;
+      box-shadow: 0 25px 45px -12px rgba(0,0,0,0.35);
+      padding: 1.8rem 2rem;
+      transition: all 0.2s;
+    }
+
+    h1 {
+      font-weight: 700;
+      font-size: 1.9rem;
+      margin: 0 0 0.25rem 0;
+      background: linear-gradient(135deg, #1A2A3F, #2C5368);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      letter-spacing: -0.3px;
+    }
+
+    .sub {
+      color: #3a5e6e;
+      border-left: 4px solid #2c7da0;
+      padding-left: 1rem;
+      margin-bottom: 1.8rem;
+      font-weight: 500;
+    }
+
+    .grid-2col {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.8rem;
+      justify-content: center;
+    }
+
+    .card {
+      flex: 1;
+      min-width: 280px;
+      background: white;
+      border-radius: 1.5rem;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.08);
+      padding: 1.2rem;
+      transition: transform 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-4px);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 1rem;
+      border-bottom: 2px solid #e2edf2;
+      padding-bottom: 0.6rem;
+    }
+
+    .card-header h3 {
+      margin: 0;
+      font-weight: 600;
+      color: #1e3b44;
+    }
+
+    .badge {
+      background: #eef2fa;
+      padding: 0.2rem 0.7rem;
+      border-radius: 30px;
+      font-size: 0.75rem;
+      font-family: monospace;
+      color: #1f6392;
+    }
+
+    .canvas-container {
+      background: #fefefe;
+      border-radius: 1rem;
+      display: flex;
+      justify-content: center;
+      margin: 1rem 0;
+      border: 1px solid #dee4e9;
+    }
+
+    canvas {
+      max-width: 100%;
+      height: auto;
+      border-radius: 12px;
+      display: block;
+      background: #1e2a2e;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+
+    .info-panel {
+      background: #f0f4f9;
+      border-radius: 1rem;
+      padding: 0.8rem 1.2rem;
+      margin: 0.8rem 0;
+      font-size: 0.85rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.7rem;
+      margin-top: 1rem;
+      justify-content: center;
+    }
+
+    button {
+      background: #2c7da0;
+      border: none;
+      padding: 0.6rem 1.2rem;
+      font-weight: 600;
+      border-radius: 60px;
+      color: white;
+      cursor: pointer;
+      transition: 0.2s;
+      font-size: 0.8rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+
+    button i {
+      font-style: normal;
+      font-weight: bold;
+    }
+
+    button:hover {
+      background: #1f5e7e;
+      transform: scale(0.97);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .secondary {
+      background: #5f7f8c;
+    }
+    .secondary:hover {
+      background: #3d5c69;
+    }
+
+    .danger-btn {
+      background: #b5624b;
+    }
+    .danger-btn:hover {
+      background: #8f4936;
+    }
+
+    .progress-area {
+      background: #eef2f7;
+      border-radius: 60px;
+      padding: 0.25rem;
+      margin-top: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-bar {
+      flex-grow: 1;
+      height: 8px;
+      background: #cbdde6;
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      width: 0%;
+      height: 100%;
+      background: #2c7da0;
+      transition: width 0.1s linear;
+    }
+
+    .status-text {
+      font-family: monospace;
+      font-size: 0.8rem;
+      color: #1a4b62;
+    }
+
+    footer {
+      text-align: center;
+      margin-top: 2rem;
+      font-size: 0.75rem;
+      color: #5b7f8c;
+    }
+
+    @media (max-width: 800px) {
+      .dashboard {
+        padding: 1rem;
+      }
+      .card-header h3 {
+        font-size: 1.1rem;
+      }
+    }
+  </style>
+</head>
+<body>
+<div class="dashboard">
+  <h1>⚡ Parallel Image Processing</h1>
+  <div class="sub">Web Workers • Multi-threaded pixel manipulation • Real-time preview</div>
+
+  <div class="grid-2col">
+    <!-- Original Image Panel -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📸 Original Image</h3>
+        <span class="badge">source canvas</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="sourceCanvas" width="500" height="400" style="width:100%; height:auto; max-width:500px; aspect-ratio:500/400"></canvas>
+      </div>
+      <div class="controls">
+        <button id="uploadBtn">🖼️ Upload Image</button>
+        <input type="file" id="fileInput" accept="image/jpeg,image/png,image/jpg" style="display: none">
+        <button id="resetOriginalBtn" class="secondary">⟳ Reset</button>
+      </div>
+      <div class="info-panel">
+        📐 Dimensions: <span id="origDimensions">—</span><br>
+        🧩 Pixel data ready for parallel processing
+      </div>
+    </div>
+
+    <!-- Processed Image Panel (Parallel) -->
+    <div class="card">
+      <div class="card-header">
+        <h3>⚙️ Processed (Parallel)</h3>
+        <span class="badge" id="workerBadge">workers: 4</span>
+      </div>
+      <div class="canvas-container">
+        <canvas id="targetCanvas" width="500" height="400" style="width:100%; height:auto; max-width:500px; aspect-ratio:500/400"></canvas>
+      </div>
+      <div class="controls">
+        <button id="applyGrayscaleBtn">🌫️ Grayscale (parallel)</button>
+        <button id="applySepiaBtn">🟫 Sepia (parallel)</button>
+        <button id="applyInvertBtn">🎨 Invert Colors</button>
+      </div>
+      <div class="progress-area" id="progressArea" style="display: none;">
+        <span>⚡ processing</span>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+        <span class="status-text" id="progressPercent">0%</span>
+      </div>
+      <div class="info-panel">
+        ✅ Last filter: <span id="lastFilter">—</span><br>
+        🕒 Avg worker time: <span id="processTime">—</span> ms
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    🔄 Each filter runs in parallel across 4 Web Workers — each processes a tile of the image. <br>
+    🧠 True parallel pixel manipulation without blocking UI. Supports JPG/PNG.
+  </footer>
+</div>
+
+<script>
+  (function() {
+    // ------------------- DOM elements -------------------
+    const sourceCanvas = document.getElementById('sourceCanvas');
+    const targetCanvas = document.getElementById('targetCanvas');
+    const ctxSource = sourceCanvas.getContext('2d');
+    const ctxTarget = targetCanvas.getContext('2d');
+
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const resetBtn = document.getElementById('resetOriginalBtn');
+
+    const grayscaleBtn = document.getElementById('applyGrayscaleBtn');
+    const sepiaBtn = document.getElementById('applySepiaBtn');
+    const invertBtn = document.getElementById('applyInvertBtn');
+
+    const origDimensionsSpan = document.getElementById('origDimensions');
+    const lastFilterSpan = document.getElementById('lastFilter');
+    const processTimeSpan = document.getElementById('processTime');
+    const progressArea = document.getElementById('progressArea');
+    const progressFill = document.getElementById('progressFill');
+    const progressPercent = document.getElementById('progressPercent');
+
+    // ------------------- State -------------------
+    let originalImageData = null;     // ImageData object from source canvas (RGBA)
+    let currentWidth = 500;
+    let currentHeight = 400;
+
+    // Default placeholder: a nice gradient + pattern to show demo
+    function drawDefaultImage() {
+      currentWidth = 500;
+      currentHeight = 400;
+      sourceCanvas.width = currentWidth;
+      sourceCanvas.height = currentHeight;
+      targetCanvas.width = currentWidth;
+      targetCanvas.height = currentHeight;
+
+      const ctx = ctxSource;
+      // create a beautiful test pattern
+      const grad = ctx.createLinearGradient(0, 0, currentWidth, currentHeight);
+      grad.addColorStop(0, '#ffb347');
+      grad.addColorStop(0.5, '#ff6b6b');
+      grad.addColorStop(1, '#4ecdc4');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, currentWidth, currentHeight);
+      
+      // draw some geometric shapes
+      ctx.fillStyle = '#2c3e66';
+      ctx.font = `bold ${Math.floor(currentHeight * 0.1)}px 'Segoe UI'`;
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'white';
+      ctx.shadowColor = 'rgba(0,0,0,0.5)';
+      ctx.fillText('⚡ PARALLEL', 40, currentHeight * 0.6);
+      ctx.fillStyle = '#f0f0f0';
+      ctx.fillText('IMG PROCESS', 40, currentHeight * 0.75);
+      ctx.shadowColor = 'transparent';
+      
+      // add circles
+      for (let i = 0; i < 12; i++) {
+        ctx.beginPath();
+        ctx.arc(80 + i * 35, currentHeight - 60, 12, 0, Math.PI * 2);
+        ctx.fillStyle = `hsl(${i * 30}, 70%, 65%)`;
+        ctx.fill();
+      }
+      
+      // store original image data
+      originalImageData = ctxSource.getImageData(0, 0, currentWidth, currentHeight);
+      // copy to target canvas initially
+      ctxTarget.putImageData(originalImageData, 0, 0);
+      updateDimensionsText();
+    }
+
+    function updateDimensionsText() {
+      origDimensionsSpan.innerText = `${currentWidth} x ${currentHeight}`;
+    }
+
+    // load image from file
+    function loadImageFromFile(file) {
+      if (!file) return;
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        // set canvas dimensions to image dimensions (preserve ratio but cap to reasonable size)
+        let width = img.width;
+        let height = img.height;
+        const maxDim = 800;
+        if (width > maxDim || height > maxDim) {
+          const ratio = Math.min(maxDim / width, maxDim / height);
+          width = Math.floor(width * ratio);
+          height = Math.floor(height * ratio);
+        }
+        currentWidth = width;
+        currentHeight = height;
+        sourceCanvas.width = currentWidth;
+        sourceCanvas.height = currentHeight;
+        targetCanvas.width = currentWidth;
+        targetCanvas.height = currentHeight;
+        
+        ctxSource.drawImage(img, 0, 0, currentWidth, currentHeight);
+        originalImageData = ctxSource.getImageData(0, 0, currentWidth, currentHeight);
+        ctxTarget.putImageData(originalImageData, 0, 0);
+        updateDimensionsText();
+        URL.revokeObjectURL(url);
+        lastFilterSpan.innerText = 'Original (loaded)';
+      };
+      img.onerror = () => {
+        alert('Error loading image');
+        URL.revokeObjectURL(url);
+      };
+      img.src = url;
+    }
+
+    // reset to original image data
+    function resetToOriginal() {
+      if (originalImageData) {
+        ctxTarget.putImageData(originalImageData, 0, 0);
+        lastFilterSpan.innerText = 'Reset to original';
+        processTimeSpan.innerText = '—';
+      } else {
+        drawDefaultImage();
+        lastFilterSpan.innerText = 'Default pattern';
+      }
+    }
+
+    // ---------- PARALLEL IMAGE PROCESSING CORE ----------
+    // We'll split image into horizontal strips (tiles). One worker per tile.
+    // Number of workers = navigator.hardwareConcurrency or 4
+    const workerCount = Math.min( navigator.hardwareConcurrency || 4, 8 );
+    document.getElementById('workerBadge').innerHTML = `workers: ${workerCount}`;
+
+    // Function to create a worker blob with filter logic
+    function createWorkerScript(filterType) {
+      // The worker receives: { width, height, tileYStart, tileHeight, imageDataChunk, filter }
+      // returns: { tileYStart, tileHeight, processedChunk }
+      // For performance, we send only the needed slice of imageData as a typed array.
+      // We'll implement three filters: grayscale, sepia, invert.
+      return new Blob([`
+        self.onmessage = function(e) {
+          const { width, height, tileYStart, tileHeight, imageDataChunk, filter } = e.data;
+          // imageDataChunk is a Uint8ClampedArray (RGBA) representing the tile rows
+          const data = new Uint8ClampedArray(imageDataChunk);
+          const totalPixels = data.length / 4;
+          
+          if (filter === 'grayscale') {
+            for (let i = 0; i < totalPixels; i++) {
+              const r = data[i*4];
+              const g = data[i*4+1];
+              const b = data[i*4+2];
+              const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+              data[i*4] = gray;
+              data[i*4+1] = gray;
+              data[i*4+2] = gray;
+            }
+          } 
+          else if (filter === 'sepia') {
+            for (let i = 0; i < totalPixels; i++) {
+              let r = data[i*4];
+              let g = data[i*4+1];
+              let b = data[i*4+2];
+              let tr = (0.393 * r + 0.769 * g + 0.189 * b);
+              let tg = (0.349 * r + 0.686 * g + 0.168 * b);
+              let tb = (0.272 * r + 0.534 * g + 0.131 * b);
+              data[i*4] = Math.min(255, tr);
+              data[i*4+1] = Math.min(255, tg);
+              data[i*4+2] = Math.min(255, tb);
+            }
+          }
+          else if (filter === 'invert') {
+            for (let i = 0; i < totalPixels; i++) {
+              data[i*4] = 255 - data[i*4];
+              data[i*4+1] = 255 - data[i*4+1];
+              data[i*4+2] = 255 - data[i*4+2];
+            }
+          }
+          
+          self.postMessage({
+            tileYStart: tileYStart,
+            tileHeight: tileHeight,
+            processedChunk: data.buffer
+          }, [data.buffer]);
+        };
+      `], { type: 'application/javascript' });
+    }
+
+    async function runParallelFilter(filterType) {
+      if (!originalImageData) {
+        resetToOriginal();
+        if (!originalImageData) return;
+      }
+      
+      const width = currentWidth;
+      const height = currentHeight;
+      const srcData = originalImageData.data; // Uint8ClampedArray full image
+      
+      // split into workerCount horizontal bands (tiles)
+      const tileHeightArr = [];
+      const baseTileH = Math.floor(height / workerCount);
+      let remainingRows = height;
+      let startY = 0;
+      for (let i = 0; i < workerCount; i++) {
+        let tileH = baseTileH;
+        if (i === workerCount - 1) tileH = remainingRows;
+        else tileH = baseTileH;
+        if (tileH <= 0) break;
+        tileHeightArr.push({ startY, tileH });
+        startY += tileH;
+        remainingRows -= tileH;
+      }
+      const actualWorkers = tileHeightArr.length;
+      
+      // show progress area
+      progressArea.style.display = 'flex';
+      progressFill.style.width = '0%';
+      progressPercent.innerText = '0%';
+      
+      const startTime = performance.now();
+      
+      // create workers and promises
+      const workerBlob = createWorkerScript(filterType);
+      const workerUrl = URL.createObjectURL(workerBlob);
+      
+      const tasks = tileHeightArr.map((segment, idx) => {
+        return new Promise((resolve, reject) => {
+          const worker = new Worker(workerUrl);
+          const { startY: yStart, tileH: tHeight } = segment;
+          // extract the chunk from originalImageData
+          const bytesPerRow = width * 4;
+          const startOffset = yStart * bytesPerRow;
+          const chunkLength = tHeight * bytesPerRow;
+          const chunkData = new Uint8ClampedArray(srcData.buffer.slice(startOffset, startOffset + chunkLength));
+          
+          worker.onmessage = (e) => {
+            const { tileYStart, tileHeight, processedChunk } = e.data;
+            const processedArray = new Uint8ClampedArray(processedChunk);
+            resolve({ yStart: tileYStart, height: tileHeight, data: processedArray });
+            worker.terminate();
+          };
+          worker.onerror = (err) => {
+            reject(err);
+            worker.terminate();
+          };
+          worker.postMessage({
+            width, height,
+            tileYStart: yStart,
+            tileHeight: tHeight,
+            imageDataChunk: chunkData,
+            filter: filterType
+          }, [chunkData.buffer]);
+        });
+      });
+      
+      // wait for all workers
+      const results = await Promise.all(tasks);
+      // reconstruct full ImageData
+      const newImageData = new ImageData(width, height);
+      const newData = newImageData.data;
+      for (const res of results) {
+        const { yStart, height: tileH, data: tileData } = res;
+        const bytesPerRow = width * 4;
+        const destOffset = yStart * bytesPerRow;
+        newData.set(tileData, destOffset);
+      }
+      
+      const endTime = performance.now();
+      const elapsed = (endTime - startTime).toFixed(2);
+      processTimeSpan.innerText = `${elapsed} ms`;
+      lastFilterSpan.innerText = filterType.charAt(0).toUpperCase() + filterType.slice(1);
+      
+      // put processed data to target canvas
+      ctxTarget.putImageData(newImageData, 0, 0);
+      
+      // hide progress bar after short delay
+      setTimeout(() => {
+        progressArea.style.display = 'none';
+        progressFill.style.width = '0%';
+      }, 400);
+      
+      URL.revokeObjectURL(workerUrl);
+    }
+    
+    // advanced with progress simulation (no actual progress from workers individually, but we can simulate based on completion)
+    // we can't easily get partial progress from each worker unless we implement messaging. But for UX we show progress as tasks done.
+    async function runParallelFilterWithProgress(filterType) {
+      if (!originalImageData) return;
+      progressArea.style.display = 'flex';
+      progressFill.style.width = '0%';
+      progressPercent.innerText = '0%';
+      
+      const width = currentWidth;
+      const height = currentHeight;
+      const srcData = originalImageData.data;
+      const tileHeightArr = [];
+      const baseTileH = Math.floor(height / workerCount);
+      let remainingRows = height;
+      let startY = 0;
+      for (let i = 0; i < workerCount; i++) {
+        let tileH = baseTileH;
+        if (i === workerCount - 1) tileH = remainingRows;
+        else tileH = baseTileH;
+        if (tileH <= 0) break;
+        tileHeightArr.push({ startY, tileH });
+        startY += tileH;
+        remainingRows -= tileH;
+      }
+      const totalTiles = tileHeightArr.length;
+      let completedTiles = 0;
+      
+      const workerBlob = createWorkerScript(filterType);
+      const workerUrl = URL.createObjectURL(workerBlob);
+      const startTime = performance.now();
+      
+      const results = await new Promise((resolve, reject) => {
+        const resultMap = new Array(totalTiles);
+        let resolvedCount = 0;
+        for (let idx = 0; idx < totalTiles; idx++) {
+          const segment = tileHeightArr[idx];
+          const worker = new Worker(workerUrl);
+          const { startY: yStart, tileH: tHeight } = segment;
+          const bytesPerRow = width * 4;
+          const startOffset = yStart * bytesPerRow;
+          const chunkLength = tHeight * bytesPerRow;
+          const chunkData = new Uint8ClampedArray(srcData.buffer.slice(startOffset, startOffset + chunkLength));
+          
+          worker.onmessage = (e) => {
+            const { tileYStart, tileHeight, processedChunk } = e.data;
+            const processedArray = new Uint8ClampedArray(processedChunk);
+            resultMap[idx] = { yStart: tileYStart, height: tileHeight, data: processedArray };
+            completedTiles++;
+            const percent = Math.floor((completedTiles / totalTiles) * 100);
+            progressFill.style.width = `${percent}%`;
+            progressPercent.innerText = `${percent}%`;
+            resolvedCount++;
+            if (resolvedCount === totalTiles) {
+              resolve(resultMap);
+            }
+            worker.terminate();
+          };
+          worker.onerror = (err) => {
+            reject(err);
+            worker.terminate();
+          };
+          worker.postMessage({
+            width, height,
+            tileYStart: yStart,
+            tileHeight: tHeight,
+            imageDataChunk: chunkData,
+            filter: filterType
+          }, [chunkData.buffer]);
+        }
+      });
+      
+      const newImageData = new ImageData(width, height);
+      const newData = newImageData.data;
+      for (const res of results) {
+        if (!res) continue;
+        const { yStart, height: tileH, data: tileData } = res;
+        const bytesPerRow = width * 4;
+        const destOffset = yStart * bytesPerRow;
+        newData.set(tileData, destOffset);
+      }
+      const endTime = performance.now();
+      processTimeSpan.innerText = `${(endTime - startTime).toFixed(2)} ms`;
+      lastFilterSpan.innerText = filterType.charAt(0).toUpperCase() + filterType.slice(1);
+      ctxTarget.putImageData(newImageData, 0, 0);
+      
+      setTimeout(() => {
+        progressArea.style.display = 'none';
+        progressFill.style.width = '0%';
+      }, 500);
+      URL.revokeObjectURL(workerUrl);
+    }
+    
+    // Wrapper to use progress version
+    function applyFilter(filter) {
+      if (!originalImageData) {
+        drawDefaultImage();
+        if (!originalImageData) return;
+      }
+      runParallelFilterWithProgress(filter).catch(err => {
+        console.error(err);
+        alert('Parallel processing failed, falling back to single thread? error: ' + err.message);
+        progressArea.style.display = 'none';
+      });
+    }
+    
+    // ---------- Event listeners ----------
+    uploadBtn.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadImageFromFile(e.target.files[0]);
+      }
+    });
+    resetBtn.addEventListener('click', () => {
+      resetToOriginal();
+    });
+    grayscaleBtn.addEventListener('click', () => applyFilter('grayscale'));
+    sepiaBtn.addEventListener('click', () => applyFilter('sepia'));
+    invertBtn.addEventListener('click', () => applyFilter('invert'));
+    
+    // Initialize
+    drawDefaultImage();
+    // ensure originalImageData is stored after default
+    originalImageData = ctxSource.getImageData(0, 0, currentWidth, currentHeight);
+    ctxTarget.putImageData(originalImageData, 0, 0);
+    updateDimensionsText();
+  })();
+</script>
+</body>
+</html>
